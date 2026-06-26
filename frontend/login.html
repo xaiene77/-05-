@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход - Турагентство</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Вход в систему</h2>
+        <div id="message" class="message"></div>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="login">Логин</label>
+                <input type="text" id="login" name="login" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button type="submit">Войти</button>
+        </form>
+        <p>Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+    </div>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const login = document.getElementById('login').value;
+            const password = document.getElementById('password').value;
+            const messageDiv = document.getElementById('message');
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ login, password })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    sessionStorage.setItem('user_id', data.user_id);
+                    sessionStorage.setItem('login', data.login);
+                    sessionStorage.setItem('role_id', data.role_id);
+                    sessionStorage.setItem('full_name', data.full_name);
+                    // Перенаправление в зависимости от роли
+                    if (data.role_id === 2) {
+                        window.location.href = 'admin.html';
+                    } else {
+                        window.location.href = 'applications.html';
+                    }
+                } else {
+                    messageDiv.textContent = data.error || 'Ошибка входа';
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                messageDiv.textContent = 'Ошибка соединения с сервером';
+                messageDiv.className = 'message error';
+            }
+        });
+    </script>
+</body>
+</html>

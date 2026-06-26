@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель - Турагентство</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Панель администратора</h2>
+            <div>
+                <span>Администратор: <span id="adminName"></span></span>
+                <button id="logoutBtn" class="logout-btn">Выйти</button>
+            </div>
+        </div>
+        <div id="message" class="message"></div>
+        <div id="applicationsList">
+            <p>Загрузка заявок...</p>
+        </div>
+    </div>
+    <script>
+        const userId = sessionStorage.getItem('user_id');
+        const roleId = sessionStorage.getItem('role_id');
+        const fullName = sessionStorage.getItem('full_name');
+
+        if (!userId || roleId != 2) {
+            window.location.href = 'login.html';
+        }
+        document.getElementById('adminName').textContent = fullName || 'Администратор';
+
+        async function loadAllApplications() {
+            try {
+                const response = await fetch('/api/admin/applications');
+                if (!response.ok) throw new Error('Ошибка загрузки');
+                const apps = await response.json();
+                const listDiv = document.getElementById('applicationsList');
+                if (apps.length === 0) {
+                    listDiv.innerHTML = '<p>Нет заявок.</p>';
+                    return;
+                }
+                let html = `<table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Пользователь</th>
+                            <th>Тур</th>
+                            <th>Отель</th>
+                            <th>Стоимость</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+                apps.forEach(app => {
+                    // Определяем CSS-класс для статуса
+                    let statusClass = '';
+                    if (app.status === 'Новая') statusClass = 'status-new';
+                    else if (app.status === 'В обработке') statusClass = 'status-processing';
+                    else if (app.status === 'Завершена') statusClass = 'status-completed';
+
+                    html += `<tr>
+                        <td>${app.id}</td>
+                        <td>${app.user_login}</td>
+                        <td>${app.country}</td>
+                        <td>${app.hotel}</td>
+                        <td>${app.price} руб.</td>
+                        <td><span class="status ${statusClass}">${app.status}</span></td>
+                        <td>
+                            <select class="status-select" data-app-id="${app.id}">
+                                <option value="1" ${app.status === 'Новая' ? 'selected' : ''}>Новая</option>
+                                <option value="2" ${app.status === 'В обработке' ? 'selected' : ''}>В обработке</option>
+                                <option value="3" ${app.status === 'Завершена' ? 'selected' : ''}>Завершена</option>
+                            </select>
+                            <button class="update-status-btn" data-app-id="${app.id}">Обновить</button>
+                        </td>
+                    </tr>`;
+                });
+                html += `</tbody></table>`;
+                listDiv.innerHTML = html;
+
+                // Обработчики для кнопок обновления статуса
+                document.querySelectorAll('.update-status-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const appId = btn.dataset.appId;
+                        const select = document.querySelector(`.status-select[data-app-id="${appId}"]`);
+                        const statusId = select.value;
+                        const msgDiv = document.getElementById('message');
+
+                        try {
+                            const response = await fetch(`/api/admin/applications/${appId}/status`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status_id: statusId })
+                            });
+                            const data = await response.json();
+                            if (response.ok) {
+                                msgDiv.textContent = 'Статус обновлён!';
+                                msgDiv.className = 'message success';
+                                setTimeout(() => {
+                                    msgDiv.className = 'message';
+                                    msgDiv.textContent = '';
+                                }, 3000);
+                                loadAllApplications();
+                            } else {
+                                msgDiv.textContent = data.error || 'Ошибка';
+                                msgDiv.className = 'message error';
+                            }
+                        } catch (error) {
+                            msgDiv.textContent = 'Ошибка соединения';
+                            msgDiv.className = 'message error';
+                        }
+                    });
+                });
+            } catch (error) {
+                document.getElementById('applicationsList').innerHTML = '<p>Ошибка загрузки заявок</p>';
+            }
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            sessionStorage.clear();
+            window.location.href = 'login.html';
+        });
+
+        loadAllApplications();
+    </script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои заявки - Турагентство</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Мои заявки на туры</h2>
+            <div>
+                <span>Привет, <span id="userName"></span>!</span>
+                <button id="logoutBtn" class="logout-btn">Выйти</button>
+            </div>
+        </div>
+        <div id="message" class="message"></div>
+        <div class="actions">
+            <button id="createAppBtn" class="primary-btn">+ Новая заявка</button>
+        </div>
+        <div id="applicationsList">
+            <p>Загрузка заявок...</p>
+        </div>
+        <div id="reviewSection">
+            <h3>Оставить отзыв</h3>
+            <form id="reviewForm">
+                <textarea id="reviewText" placeholder="Напишите ваш отзыв..." required></textarea>
+                <button type="submit">Отправить отзыв</button>
+            </form>
+            <div id="reviewMessage" class="message"></div>
+        </div>
+    </div>
+    <script>
+        const userId = sessionStorage.getItem('user_id');
+        const fullName = sessionStorage.getItem('full_name');
+        if (!userId) window.location.href = 'login.html';
+
+        document.getElementById('userName').textContent = fullName || 'Пользователь';
+
+        // Загрузка заявок
+        async function loadApplications() {
+            try {
+                const response = await fetch(`/api/applications/my?user_id=${userId}`);
+                if (!response.ok) throw new Error('Ошибка загрузки');
+                const apps = await response.json();
+                const listDiv = document.getElementById('applicationsList');
+                if (apps.length === 0) {
+                    listDiv.innerHTML = '<p>У вас пока нет заявок. Создайте новую!</p>';
+                    return;
+                }
+                let html = '<table><thead><tr><th>Тур</th><th>Отель</th><th>Дата начала</th><th>Стоимость</th><th>Статус</th></tr></thead><tbody>';
+                apps.forEach(app => {
+                    html += `<tr>
+                        <td>${app.country}</td>
+                        <td>${app.hotel}</td>
+                        <td>${app.start_date}</td>
+                        <td>${app.price} руб.</td>
+                        <td><span class="status status-${app.status}">${app.status}</span></td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                listDiv.innerHTML = html;
+            } catch (error) {
+                document.getElementById('applicationsList').innerHTML = '<p>Ошибка загрузки заявок</p>';
+            }
+        }
+
+        // Переход на создание заявки
+        document.getElementById('createAppBtn').addEventListener('click', () => {
+            window.location.href = 'create_application.html';
+        });
+
+        // Отзыв
+        document.getElementById('reviewForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = document.getElementById('reviewText').value;
+            const msgDiv = document.getElementById('reviewMessage');
+            try {
+                const response = await fetch('/api/reviews', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, text })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    msgDiv.textContent = 'Отзыв отправлен!';
+                    msgDiv.className = 'message success';
+                    document.getElementById('reviewText').value = '';
+                } else {
+                    msgDiv.textContent = data.error || 'Ошибка';
+                    msgDiv.className = 'message error';
+                }
+            } catch (error) {
+                msgDiv.textContent = 'Ошибка соединения';
+                msgDiv.className = 'message error';
+            }
+        });
+
+        // Выход
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            sessionStorage.clear();
+            window.location.href = 'login.html';
+        });
+
+        loadApplications();
+    </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новая заявка - Турагентство</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Новая заявка на тур</h2>
+        <div id="message" class="message"></div>
+        <form id="applicationForm">
+            <div class="form-group">
+                <label for="tourSelect">Выберите тур</label>
+                <select id="tourSelect" required>
+                    <option value="">-- Загрузка туров --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="startDate">Дата начала тура</label>
+                <input type="date" id="startDate" required>
+            </div>
+            <div class="form-group">
+                <label for="paymentMethod">Способ оплаты</label>
+                <select id="paymentMethod" required>
+                    <option value="1">Наличные</option>
+                    <option value="2">Банковская карта</option>
+                    <option value="3">Онлайн-платеж</option>
+                </select>
+            </div>
+            <button type="submit">Отправить заявку</button>
+            <button type="button" onclick="window.location.href='applications.html'" class="secondary-btn">Назад</button>
+        </form>
+    </div>
+    <script>
+        const userId = sessionStorage.getItem('user_id');
+        if (!userId) window.location.href = 'login.html';
+
+        // Загрузка туров для выбора
+        async function loadTours() {
+            try {
+                const response = await fetch('/api/tours');
+                if (!response.ok) throw new Error('Ошибка загрузки туров');
+                const tours = await response.json();
+                const select = document.getElementById('tourSelect');
+                select.innerHTML = '<option value="">Выберите тур</option>';
+                tours.forEach(tour => {
+                    const option = document.createElement('option');
+                    option.value = tour.id;
+                    option.textContent = `${tour.country} - ${tour.hotel} (${tour.start_date} - ${tour.end_date}) ${tour.price} руб.`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                document.getElementById('message').textContent = 'Ошибка загрузки списка туров';
+                document.getElementById('message').className = 'message error';
+            }
+        }
+
+        // Отправка заявки
+        document.getElementById('applicationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const tourId = document.getElementById('tourSelect').value;
+            const startDate = document.getElementById('startDate').value;
+            const paymentMethodId = document.getElementById('paymentMethod').value;
+            const messageDiv = document.getElementById('message');
+
+            if (!tourId) {
+                messageDiv.textContent = 'Выберите тур';
+                messageDiv.className = 'message error';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/applications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, tour_id: tourId, start_date: startDate, payment_method_id: paymentMethodId })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    messageDiv.textContent = 'Заявка успешно создана!';
+                    messageDiv.className = 'message success';
+                    setTimeout(() => window.location.href = 'applications.html', 1500);
+                } else {
+                    messageDiv.textContent = data.error || 'Ошибка создания заявки';
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                messageDiv.textContent = 'Ошибка соединения с сервером';
+                messageDiv.className = 'message error';
+            }
+        });
+
+        loadTours();
+    </script>
+</body>
+</html>
